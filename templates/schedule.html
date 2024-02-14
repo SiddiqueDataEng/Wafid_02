@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+
+{% block title %}Schedule - Wafid Medical Checker{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1 class="mb-4"><i class="bi bi-clock-history"></i> Schedule Management</h1>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8 mx-auto">
+        <!-- Schedule Configuration -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-gear"></i> Schedule Configuration</h5>
+            </div>
+            <div class="card-body">
+                <div class="form-check form-switch mb-4">
+                    <input class="form-check-input" type="checkbox" id="scheduleEnabled" 
+                           {% if config.schedule_enabled %}checked{% endif %}>
+                    <label class="form-check-label" for="scheduleEnabled">
+                        <strong>Enable Automatic Schedule</strong>
+                        <br><small class="text-muted">Automatically recheck pending records at specified intervals</small>
+                    </label>
+                </div>
+                
+                <div class="mb-4">
+                    <label for="scheduleInterval" class="form-label">
+                        <strong>Check Interval (Hours)</strong>
+                    </label>
+                    <select class="form-select" id="scheduleInterval">
+                        <option value="1" {% if config.schedule_interval_hours == 1 %}selected{% endif %}>Every 1 Hour</option>
+                        <option value="2" {% if config.schedule_interval_hours == 2 %}selected{% endif %}>Every 2 Hours (Recommended)</option>
+                        <option value="4" {% if config.schedule_interval_hours == 4 %}selected{% endif %}>Every 4 Hours</option>
+                        <option value="6" {% if config.schedule_interval_hours == 6 %}selected{% endif %}>Every 6 Hours</option>
+                        <option value="12" {% if config.schedule_interval_hours == 12 %}selected{% endif %}>Every 12 Hours</option>
+                        <option value="24" {% if config.schedule_interval_hours == 24 %}selected{% endif %}>Every 24 Hours</option>
+                    </select>
+                </div>
+                
+                <div class="form-check form-switch mb-4">
+                    <input class="form-check-input" type="checkbox" id="autoDownloadPdf"
+                           {% if config.auto_download_pdf %}checked{% endif %}>
+                    <label class="form-check-label" for="autoDownloadPdf">
+                        <strong>Auto-Download PDFs</strong>
+                        <br><small class="text-muted">Automatically download PDF reports for FIT/UNFIT results</small>
+                    </label>
+                </div>
+                
+                {% if config.last_run %}
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i>
+                    <strong>Last Run:</strong> {{ config.last_run }}
+                </div>
+                {% endif %}
+                
+                <button class="btn btn-success w-100" onclick="saveConfig()">
+                    <i class="bi bi-save"></i> Save Configuration
+                </button>
+            </div>
+        </div>
+
+        <!-- Pending Records -->
+        <div class="card mb-4">
+            <div class="card-header bg-warning text-dark">
+                <h5 class="mb-0">
+                    <i class="bi bi-hourglass-split"></i> Pending Records 
+                    <span class="badge bg-dark">{{ pending_count }}</span>
+                </h5>
+            </div>
+            <div class="card-body">
+                <p>These records will be automatically rechecked based on your schedule settings.</p>
+                
+                <div class="table-responsive" id="pendingTableContainer">
+                    <table class="table table-hover" id="pendingTable">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Passport No</th>
+                                <th>Added Date</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="4" class="text-center">Loading...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="d-grid gap-2 mt-3">
+                    <button class="btn btn-primary" onclick="checkNow()">
+                        <i class="bi bi-arrow-repeat"></i> Check Pending Records Now
+                    </button>
+                    <button class="btn btn-danger" onclick="clearPending()">
+                        <i class="bi bi-trash"></i> Clear All Pending Records
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Schedule Info -->
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="bi bi-info-circle"></i> How Schedule Works</h5>
+            </div>
+            <div class="card-body">
+                <ul class="mb-0">
+                    <li>When records are not found during processing, they are automatically added to the pending list</li>
+                    <li>If schedule is enabled, the system will automatically recheck pending records at the specified interval</li>
+                    <li>Successfully found records are removed from the pending list</li>
+                    <li>You can manually trigger a check at any time using the "Check Now" button</li>
+                    <li>Results from scheduled checks are saved in the results folder</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    loadPendingRecords();
+});
+
+const API_BASE = "{{ url_for('index') }}".replace(/\/$/, '');
+
+function loadPendingRecords() {
+    $.get(API_BASE + '/api/pending-records', function(data) {
+        const tbody = $('#pendingTable tbody');
+        tbody.empty();
+        
+        if (data.length === 0) {
+            tbody.append('<tr><td colspan="4" class="text-center text-muted">No pending records</td></tr>');
+        } else {
+            data.forEach(function(record, index) {
+                const date = new Date(record.added_date);
+                const row = `
+                    <tr>
+                        <td>${index + 1}</td>
+                        <td><strong>${record.passport_no}</strong></td>
+                        <td>${date.toLocaleString()}</td>
+                        <td>
+                            <button class="btn btn-sm btn-danger" onclick="removePending('${record.passport_no}')">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+                tbody.append(row);
+            });
+        }
+    });
+}
+
+function saveConfig() {
+    const config = {
+        schedule_enabled: $('#scheduleEnabled').is(':checked'),
+        schedule_interval_hours: parseInt($('#scheduleInterval').val()),
+        auto_download_pdf: $('#autoDownloadPdf').is(':checked')
+    };
+    
+    $.ajax({
+        url: API_BASE + '/api/config',
+        type: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify(config),
+        success: function(data) {
+            alert('Configuration saved successfully!');
+        },
+        error: function(xhr) {
+            alert('Error: ' + (xhr.responseJSON?.error || 'Failed to save'));
+        }
+    });
+}
+
+function checkNow() {
+    if (!confirm('Check all pending records now?')) return;
+    
+    const btn = event.target;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Processing...';
+    
+    $.post(API_BASE + '/api/process-pending', function(data) {
+        alert(`Processed: ${data.processed}\nStill Pending: ${data.still_pending}`);
+        loadPendingRecords();
+        location.reload();
+    }).fail(function(xhr) {
+        alert('Error: ' + (xhr.responseJSON?.error || 'Unknown error'));
+    }).always(function() {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-arrow-repeat"></i> Check Pending Records Now';
+    });
+}
+
+function clearPending() {
+    if (!confirm('Are you sure you want to clear all pending records? This cannot be undone.')) return;
+    
+    $.ajax({
+        url: API_BASE + '/api/pending-records',
+        type: 'DELETE',
+        success: function() {
+            alert('All pending records cleared');
+            loadPendingRecords();
+        },
+        error: function() {
+            alert('Failed to clear pending records');
+        }
+    });
+}
+
+function removePending(passportNo) {
+    if (!confirm(`Remove ${passportNo} from pending list?`)) return;
+    
+    // Implementation would require additional API endpoint
+    alert('Feature coming soon');
+}
+</script>
+{% endblock %}

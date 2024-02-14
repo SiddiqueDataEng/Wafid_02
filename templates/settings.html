@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+
+{% block title %}Settings - Wafid Medical Checker{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1 class="mb-4"><i class="bi bi-gear"></i> Settings</h1>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8 mx-auto">
+        <!-- Storage Paths Configuration -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-folder"></i> Storage Paths Configuration</h5>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i>
+                    <strong>Network Path Support:</strong> You can use network paths like <code>\\COUNTER3\Shared Data\wafid_automated_data</code>
+                    <br>If network path is not available, local paths will be used automatically.
+                </div>
+                
+                <form id="storageForm">
+                    <div class="mb-3">
+                        <label for="dataDir" class="form-label">
+                            <strong>Data Directory</strong>
+                            <small class="text-muted">(config.json, history.json, pending_records.json)</small>
+                        </label>
+                        <input type="text" class="form-control" id="dataDir" 
+                               value="{{ config.storage_paths.data_dir }}" 
+                               placeholder="data or \\COUNTER3\Shared Data\wafid_automated_data\data">
+                        <small class="text-muted">Current: {{ config.storage_paths.data_dir }}</small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="uploadsDir" class="form-label">
+                            <strong>Uploads Directory</strong>
+                            <small class="text-muted">(uploaded CSV/Excel files)</small>
+                        </label>
+                        <input type="text" class="form-control" id="uploadsDir" 
+                               value="{{ config.storage_paths.uploads_dir }}" 
+                               placeholder="uploads or \\COUNTER3\Shared Data\wafid_automated_data\uploads">
+                        <small class="text-muted">Current: {{ config.storage_paths.uploads_dir }}</small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="resultsDir" class="form-label">
+                            <strong>Results Directory</strong>
+                            <small class="text-muted">(Excel reports and PDF certificates)</small>
+                        </label>
+                        <input type="text" class="form-control" id="resultsDir" 
+                               value="{{ config.storage_paths.results_dir }}" 
+                               placeholder="results or \\COUNTER3\Shared Data\wafid_automated_data\results">
+                        <small class="text-muted">Current: {{ config.storage_paths.results_dir }}</small>
+                    </div>
+                    
+                    <div class="d-grid gap-2">
+                        <button type="button" class="btn btn-success" onclick="saveStoragePaths()">
+                            <i class="bi bi-save"></i> Save Storage Paths
+                        </button>
+                        <button type="button" class="btn btn-secondary" onclick="testPaths()">
+                            <i class="bi bi-check-circle"></i> Test Paths
+                        </button>
+                        <button type="button" class="btn btn-warning" onclick="resetToDefaults()">
+                            <i class="bi bi-arrow-counterclockwise"></i> Reset to Defaults
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Current Status -->
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="bi bi-info-circle"></i> Current Storage Status</h5>
+            </div>
+            <div class="card-body">
+                <table class="table table-sm">
+                    <tr>
+                        <th>Data Directory:</th>
+                        <td><code>{{ config.storage_paths.data_dir }}</code></td>
+                    </tr>
+                    <tr>
+                        <th>Uploads Directory:</th>
+                        <td><code>{{ config.storage_paths.uploads_dir }}</code></td>
+                    </tr>
+                    <tr>
+                        <th>Results Directory:</th>
+                        <td><code>{{ config.storage_paths.results_dir }}</code></td>
+                    </tr>
+                </table>
+                
+                <div class="alert alert-warning mt-3">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    <strong>Note:</strong> After changing paths, the application will restart and existing data will remain in the old location.
+                    You may need to manually move files to the new location.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const API_BASE = "{{ url_for('index') }}".replace(/\/$/, '');
+
+function saveStoragePaths() {
+    const paths = {
+        storage_paths: {
+            data_dir: $('#dataDir').val(),
+            uploads_dir: $('#uploadsDir').val(),
+            results_dir: $('#resultsDir').val()
+        }
+    };
+    
+    $.ajax({
+        url: API_BASE + '/api/config',
+        type: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify(paths),
+        success: function(data) {
+            alert('Storage paths saved successfully!\n\nThe application will use these paths for new files.\nExisting files remain in their current location.');
+            location.reload();
+        },
+        error: function(xhr) {
+            alert('Error saving paths: ' + (xhr.responseJSON?.error || 'Unknown error'));
+        }
+    });
+}
+
+function testPaths() {
+    const paths = {
+        data_dir: $('#dataDir').val(),
+        uploads_dir: $('#uploadsDir').val(),
+        results_dir: $('#resultsDir').val()
+    };
+    
+    let message = 'Testing paths...\n\n';
+    let allValid = true;
+    
+    // Simple client-side validation
+    for (const [key, path] of Object.entries(paths)) {
+        if (!path || path.trim() === '') {
+            message += `${key}: EMPTY\n`;
+            allValid = false;
+        } else {
+            message += `${key}: ${path}\n`;
+        }
+    }
+    
+    if (allValid) {
+        message += '\nPaths look valid. Click "Save" to apply changes.';
+    } else {
+        message += '\nSome paths are empty. Please fill all fields.';
+    }
+    
+    alert(message);
+}
+
+function resetToDefaults() {
+    if (!confirm('Reset to default paths?\n\nNetwork path: \\\\COUNTER3\\Shared Data\\wafid_automated_data\nFallback: Local directories')) {
+        return;
+    }
+    
+    // Check if network path is available
+    const networkPath = '\\\\COUNTER3\\Shared Data\\wafid_automated_data';
+    
+    $('#dataDir').val(networkPath + '\\data');
+    $('#uploadsDir').val(networkPath + '\\uploads');
+    $('#resultsDir').val(networkPath + '\\results');
+    
+    alert('Paths reset to network defaults.\nClick "Save" to apply changes.');
+}
+</script>
+{% endblock %}

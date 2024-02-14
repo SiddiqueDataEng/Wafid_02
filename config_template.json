@@ -1,0 +1,10 @@
+{
+  "schedule_enabled": false,
+  "schedule_interval_hours": 2,
+  "auto_download_pdf": false,
+  "last_run": null,
+  "nationality_code": "135",
+  "max_retries": 3,
+  "timeout_seconds": 10,
+  "headless_mode": true
+}

@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Wafid Medical Checker{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1 class="mb-4"><i class="bi bi-speedometer2"></i> Dashboard</h1>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="card stat-card bg-primary text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-subtitle mb-2">Total Processed</h6>
+                        <h2 class="card-title mb-0" id="totalProcessed">0</h2>
+                    </div>
+                    <i class="bi bi-file-earmark-check stat-icon"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card bg-success text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-subtitle mb-2">Successful</h6>
+                        <h2 class="card-title mb-0" id="totalSuccessful">0</h2>
+                    </div>
+                    <i class="bi bi-check-circle stat-icon"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card bg-warning text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-subtitle mb-2">Pending</h6>
+                        <h2 class="card-title mb-0" id="totalPending">0</h2>
+                    </div>
+                    <i class="bi bi-hourglass-split stat-icon"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card bg-info text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-subtitle mb-2">Schedule Status</h6>
+                        <h5 class="card-title mb-0" id="scheduleStatus">Disabled</h5>
+                    </div>
+                    <i class="bi bi-clock stat-icon"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-lightning-charge"></i> Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <a href="{{ url_for('upload_page') }}" class="btn btn-lg btn-primary w-100">
+                            <i class="bi bi-cloud-upload"></i> Upload New File
+                        </a>
+                    </div>
+                    <div class="col-md-4">
+                        <button class="btn btn-lg btn-success w-100" onclick="processPending()">
+                            <i class="bi bi-arrow-repeat"></i> Process Pending
+                        </button>
+                    </div>
+                    <div class="col-md-4">
+                        <a href="{{ url_for('schedule_page') }}" class="btn btn-lg btn-info w-100">
+                            <i class="bi bi-gear"></i> Configure Schedule
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Activity -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-activity"></i> Recent Activity</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover" id="recentActivity">
+                        <thead>
+                            <tr>
+                                <th>Date & Time</th>
+                                <th>File Name</th>
+                                <th>Total Records</th>
+                                <th>Successful</th>
+                                <th>Pending</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="6" class="text-center text-muted">Loading...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Guidelines Modal -->
+<div class="modal fade" id="guidelinesModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="bi bi-info-circle"></i> User Guidelines</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <h6>How to Use This Application:</h6>
+                <ol>
+                    <li><strong>Upload File or Paste Text:</strong> Go to "Upload & Process" and either:
+                        <ul>
+                            <li>Upload Excel/CSV/TXT file with passport numbers</li>
+                            <li>Paste passport numbers directly (one per line)</li>
+                        </ul>
+                    </li>
+                    <li><strong>File Format:</strong> Simple format - just passport numbers:
+                        <ul>
+                            <li>One passport number per line</li>
+                            <li>Optional header: PP#, Passport No, etc.</li>
+                            <li>Example: JZ1880841, WK1853971, GR6913421</li>
+                        </ul>
+                    </li>
+                    <li><strong>Process Records:</strong> Click "Start Processing" to fetch medical status from Wafid</li>
+                    <li><strong>Download Results:</strong> Get detailed Excel report with all information:
+                        <ul>
+                            <li>Personal details (Name, DOB, Gender, etc.)</li>
+                            <li>Passport information</li>
+                            <li>Medical center and exam date</li>
+                            <li>Appointment details</li>
+                            <li>Payment status</li>
+                            <li>Medical status (FIT/UNFIT)</li>
+                        </ul>
+                    </li>
+                    <li><strong>Pending Records:</strong> Records not found will be saved for automatic retry</li>
+                    <li><strong>Schedule:</strong> Enable automatic checking every 2 hours for pending records</li>
+                </ol>
+                <h6 class="mt-3">Sample Format:</h6>
+                <div class="bg-light p-3 rounded">
+                    <pre class="mb-0">PP#
+JZ1880841
+WK1853971
+GR6913421
+VT6917961</pre>
+                </div>
+                <p class="mt-2 text-muted small">
+                    <i class="bi bi-info-circle"></i> You can also paste these numbers directly in the "Paste Text" tab!
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Help Button -->
+<button class="btn btn-primary btn-help" data-bs-toggle="modal" data-bs-target="#guidelinesModal">
+    <i class="bi bi-question-circle"></i>
+</button>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Get base URL from Flask
+const API_BASE = "{{ url_for('index') }}".replace(/\/$/, '');
+
+$(document).ready(function() {
+    loadDashboardStats();
+    
+    // Show guidelines on first visit
+    if (!localStorage.getItem('guidelinesShown')) {
+        $('#guidelinesModal').modal('show');
+        localStorage.setItem('guidelinesShown', 'true');
+    }
+});
+
+function loadDashboardStats() {
+    $.get(API_BASE + '/api/dashboard-stats', function(data) {
+        $('#totalProcessed').text(data.total_processed);
+        $('#totalSuccessful').text(data.total_successful);
+        $('#totalPending').text(data.total_pending);
+        $('#scheduleStatus').text(data.schedule_enabled ? 
+            `Active (${data.schedule_interval}h)` : 'Disabled');
+        
+        // Update recent activity
+        const tbody = $('#recentActivity tbody');
+        tbody.empty();
+        
+        if (data.recent_runs.length === 0) {
+            tbody.append('<tr><td colspan="6" class="text-center text-muted">No recent activity</td></tr>');
+        } else {
+            data.recent_runs.forEach(function(run) {
+                const date = new Date(run.timestamp);
+                const row = `
+                    <tr>
+                        <td>${date.toLocaleString()}</td>
+                        <td>${run.filename}</td>
+                        <td>${run.total_records}</td>
+                        <td><span class="badge bg-success">${run.successful}</span></td>
+                        <td><span class="badge bg-warning">${run.pending}</span></td>
+                        <td>
+                            ${run.result_file ? `
+                                <a href="${API_BASE}/api/download/${run.result_file.split('/').pop()}" 
+                                   class="btn btn-sm btn-primary">
+                                    <i class="bi bi-download"></i> Download
+                                </a>
+                            ` : '<span class="text-muted">N/A</span>'}
+                        </td>
+                    </tr>
+                `;
+                tbody.append(row);
+            });
+        }
+    });
+}
+
+function processPending() {
+    if (!confirm('Process all pending records now?')) return;
+    
+    const btn = event.target;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Processing...';
+    
+    $.post(API_BASE + '/api/process-pending', function(data) {
+        alert(`Processed: ${data.processed}\nStill Pending: ${data.still_pending}`);
+        loadDashboardStats();
+    }).fail(function(xhr) {
+        alert('Error: ' + (xhr.responseJSON?.error || 'Unknown error'));
+    }).always(function() {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-arrow-repeat"></i> Process Pending';
+    });
+}
+</script>
+{% endblock %}
